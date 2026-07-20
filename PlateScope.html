@@ -1,0 +1,1212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlateScope — plate growth curve viewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef2f3; --paper:#ffffff; --ink:#142530; --ink-soft:#5b6b72;
+    --border:#dbe2e4; --border-strong:#c3cdd0;
+    --teal:#0e7c7b; --teal-dark:#095857; --teal-tint:#e2f2f1;
+    --coral:#d6553a; --coral-tint:#fbe9e5;
+    --amber:#c98221; --amber-tint:#faf1e1;
+    --green:#2f8f3f;
+    --flat:#c3c9cb;
+    --shadow: 0 1px 2px rgba(20,37,48,0.06), 0 8px 24px rgba(20,37,48,0.05);
+  }
+  *{ box-sizing:border-box; }
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif; -webkit-font-smoothing:antialiased;
+  }
+  .wrap{ max-width:1400px; margin:0 auto; padding:28px 32px 80px; }
+  h1{ font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:24px; margin:0; letter-spacing:-0.01em; }
+  .tagline{ color:var(--ink-soft); font-size:13.5px; margin:4px 0 0; }
+  .topbar{ display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px; margin-bottom:22px; }
+  .fileinfo{ display:flex; align-items:center; gap:10px; font-size:13px; color:var(--ink-soft); }
+  .fileinfo strong{ color:var(--ink); font-weight:500; }
+  button{ font-family:inherit; cursor:pointer; }
+  .btn{
+    border:1px solid var(--border-strong); background:var(--paper); color:var(--ink);
+    padding:8px 14px; border-radius:8px; font-size:13px; font-weight:500;
+    display:inline-flex; align-items:center; gap:6px; transition:background .12s, border-color .12s;
+  }
+  .btn:hover{ background:#f6f8f8; border-color:#a9b6ba; }
+  .btn.primary{ background:var(--teal); border-color:var(--teal); color:#fff; }
+  .btn.primary:hover{ background:var(--teal-dark); }
+  .btn:disabled{ opacity:.4; cursor:not-allowed; }
+
+  .dropzone{
+    border:2px dashed var(--border-strong); border-radius:16px; background:var(--paper);
+    padding:56px 24px; text-align:center; transition:border-color .15s, background .15s;
+  }
+  .dropzone.drag{ border-color:var(--teal); background:var(--teal-tint); }
+  .dropzone .icon{ width:44px; height:44px; margin:0 auto 14px; color:var(--teal); }
+  .dropzone h2{ font-family:'Space Grotesk',sans-serif; font-size:17px; font-weight:600; margin:0 0 6px; }
+  .dropzone p{ color:var(--ink-soft); font-size:13.5px; margin:0 0 20px; line-height:1.55; max-width:440px; margin-left:auto; margin-right:auto; }
+  .error-banner{
+    background:var(--coral-tint); border:1px solid #f0c3b6; color:#8a3520; border-radius:10px;
+    padding:12px 16px; font-size:13.5px; margin-bottom:16px; display:flex; gap:10px; align-items:flex-start;
+  }
+
+  .stats{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:18px; }
+  .stat-card{ background:var(--paper); border:1px solid var(--border); border-radius:12px; padding:14px 16px; }
+  .stat-card .label{ font-size:11.5px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.04em; margin-bottom:6px; }
+  .stat-card .value{ font-family:'IBM Plex Mono',monospace; font-size:22px; font-weight:500; }
+  .stat-card .value.active{ color:var(--teal); }
+  .stat-card .value.flat{ color:#8f989b; }
+
+  .controls{
+    background:var(--paper); border:1px solid var(--border); border-radius:12px;
+    padding:14px 18px; display:flex; flex-wrap:wrap; align-items:center; gap:22px; margin-bottom:18px;
+  }
+  .ctl-group{ display:flex; align-items:center; gap:10px; }
+  .ctl-group label{ font-size:12.5px; color:var(--ink-soft); font-weight:500; white-space:nowrap; }
+  input[type="text"]{
+    border:1px solid var(--border-strong); border-radius:8px; padding:7px 10px; font-size:13px;
+    font-family:inherit; width:130px; background:#fafcfc;
+  }
+  input[type="text"]:focus{ outline:2px solid var(--teal); outline-offset:0; border-color:var(--teal); }
+  input[type="range"]{ width:140px; accent-color:var(--teal); }
+  select{
+    border:1px solid var(--border-strong); border-radius:8px; padding:7px 10px; font-size:13px;
+    font-family:inherit; background:#fafcfc; color:var(--ink);
+  }
+  select:focus{ outline:2px solid var(--teal); outline-offset:0; border-color:var(--teal); }
+  input[type="number"]{
+    border:1px solid var(--border-strong); border-radius:8px; padding:7px 8px; font-size:13px;
+    font-family:inherit; width:56px; background:#fafcfc;
+  }
+  .format-note{ font-size:12px; color:var(--ink-soft); margin:-6px 0 14px; }
+  .format-note.warn{ color:#8a5a20; }
+  .mono-out{ font-family:'IBM Plex Mono',monospace; font-size:12.5px; min-width:48px; color:var(--ink); }
+  .toggle{ display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--ink-soft); cursor:pointer; }
+  .toggle input{ accent-color:var(--teal); width:15px; height:15px; }
+  .legend-row{ display:flex; gap:16px; margin-left:auto; font-size:12px; color:var(--ink-soft); }
+  .legend-row span{ display:inline-flex; align-items:center; gap:6px; }
+  .swatch{ width:14px; height:2.5px; display:inline-block; border-radius:2px; }
+
+  .plate-scroll{ overflow-x:auto; background:var(--paper); border:1px solid var(--border); border-radius:14px; padding:20px; }
+  .plate-grid{ display:inline-grid; gap:3px; }
+  .col-label, .row-label{
+    font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ink-soft);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .row-label{ padding-right:2px; }
+  .well-cell{
+    position:relative; background:#f5f8f8; border:1px solid var(--border); border-radius:6px;
+    width:38px; height:32px; box-shadow: inset 0 1px 2px rgba(20,37,48,0.05);
+    cursor:pointer; transition:border-color .1s, box-shadow .1s;
+  }
+  .well-cell:hover{ border-color:var(--teal); box-shadow: 0 0 0 2px var(--teal-tint); z-index:2; }
+  .well-cell.nodata{ cursor:default; background:repeating-linear-gradient(45deg,#f5f8f8,#f5f8f8 4px,#eef1f2 4px,#eef1f2 8px); }
+  .well-cell.nodata:hover{ border-color:var(--border); box-shadow:none; }
+  .well-cell.flat{ opacity:.55; }
+  .well-cell.compared{ border-color:var(--amber); box-shadow:0 0 0 2px var(--amber-tint); }
+  .well-cell canvas{ width:100%; height:100%; display:block; border-radius:5px; }
+  .well-id-tag{
+    position:absolute; top:1px; left:3px; font-family:'IBM Plex Mono',monospace; font-size:7.5px;
+    color:#8f989b; pointer-events:none; letter-spacing:.01em;
+  }
+  .compare-star{
+    position:absolute; top:1px; right:1px; width:13px; height:13px; border:none; background:transparent;
+    color:#b7c0c3; display:flex; align-items:center; justify-content:center; padding:0;
+  }
+  .compare-star:hover{ color:var(--amber); }
+  .well-cell.compared .compare-star{ color:var(--amber); }
+  .compare-star svg{ width:11px; height:11px; }
+
+  .modal-overlay{
+    position:fixed; inset:0; background:rgba(15,25,32,0.5); display:none;
+    align-items:center; justify-content:center; z-index:50; padding:20px;
+  }
+  .modal-overlay.open{ display:flex; }
+  .modal{
+    background:var(--paper); border-radius:16px; width:100%; max-width:640px; padding:22px 24px;
+    box-shadow:0 24px 60px rgba(10,20,26,0.28); position:relative;
+  }
+  .modal-head{ display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:4px; }
+  .modal-head h2{ font-family:'Space Grotesk',sans-serif; font-size:20px; font-weight:600; margin:0; }
+  .modal-head .sub{ font-size:12.5px; color:var(--ink-soft); margin-top:2px; }
+  .icon-btn{ background:none; border:none; color:var(--ink-soft); padding:6px; border-radius:8px; display:flex; }
+  .icon-btn:hover{ background:#f0f3f3; color:var(--ink); }
+  .modal-nav{ display:flex; gap:6px; }
+  .chart-wrap{ position:relative; margin:14px 0 10px; height:260px; }
+  .chart-wrap canvas{ width:100%; height:100%; display:block; }
+  .tooltip{
+    position:absolute; pointer-events:none; background:var(--ink); color:#fff; font-size:11.5px;
+    font-family:'IBM Plex Mono',monospace; padding:5px 8px; border-radius:6px; transform:translate(-50%,-115%);
+    white-space:nowrap; opacity:0; transition:opacity .08s;
+  }
+  .metric-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:10px; }
+  .metric{ background:#f5f8f8; border-radius:10px; padding:9px 10px; }
+  .metric .k{ font-size:10.5px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.03em; }
+  .metric .v{ font-family:'IBM Plex Mono',monospace; font-size:14.5px; margin-top:2px; }
+  .modal-foot{ display:flex; justify-content:space-between; align-items:center; margin-top:16px; }
+  .marker-legend{ display:flex; gap:14px; font-size:11.5px; color:var(--ink-soft); }
+  .marker-legend span{ display:inline-flex; align-items:center; gap:5px; }
+  .dash{ width:12px; height:0; border-top:2px dashed; display:inline-block; }
+
+  .compare-tray{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:18px; z-index:40;
+    background:var(--ink); color:#fff; border-radius:14px; padding:10px 12px 10px 16px;
+    display:none; align-items:center; gap:12px; box-shadow:0 12px 30px rgba(10,20,26,0.3); max-width:90vw;
+  }
+  .compare-tray.show{ display:flex; }
+  .compare-chips{ display:flex; gap:6px; overflow-x:auto; max-width:420px; }
+  .chip{ background:rgba(255,255,255,0.12); border-radius:7px; padding:4px 8px; font-size:12px; font-family:'IBM Plex Mono',monospace; display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .chip button{ background:none; border:none; color:rgba(255,255,255,0.6); padding:0; display:flex; }
+  .chip button:hover{ color:#fff; }
+
+  .sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div>
+      <h1>PlateScope</h1>
+      <p class="tagline">Growth curves for every well, straight from your plate reader export.</p>
+    </div>
+    <div id="fileBar" class="fileinfo" style="display:none;">
+      <span><strong id="fileNameLabel"></strong> · <span id="sheetLabel"></span></span>
+      <button class="btn" id="replaceBtn">Replace file</button>
+    </div>
+  </div>
+
+  <div id="errorBanner" class="error-banner" style="display:none;">
+    <span id="errorText"></span>
+  </div>
+
+  <div id="dropzone" class="dropzone">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 16a4 4 0 0 1-.88-7.9A5.5 5.5 0 0 1 17 8.5a4.5 4.5 0 0 1 .5 8.98"/><path d="M12 12v8"/><path d="M9 15l3-3 3 3"/></svg>
+    <h2>Drop your OD data here</h2>
+    <p>Upload the plate reader export (.xlsx or .csv) — one row per well, one column per time point. Empty and flat wells are detected and set aside automatically.</p>
+    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none;">
+    <button class="btn primary" id="browseBtn">Choose file</button>
+  </div>
+
+  <div id="app" style="display:none;">
+
+    <div class="stats">
+      <div class="stat-card"><div class="label">Wells parsed</div><div class="value" id="statTotal">0</div></div>
+      <div class="stat-card"><div class="label">Growing</div><div class="value active" id="statActive">0</div></div>
+      <div class="stat-card"><div class="label">Flat / empty</div><div class="value flat" id="statFlat">0</div></div>
+      <div class="stat-card"><div class="label">Plate format</div><div class="value" id="statFormat">—</div></div>
+    </div>
+
+    <div class="controls">
+      <div class="ctl-group">
+        <label for="plateFormatSelect">Plate format</label>
+        <select id="plateFormatSelect">
+          <option value="auto">Auto-detect from data</option>
+          <option value="6">6-well (2 × 3)</option>
+          <option value="12">12-well (3 × 4)</option>
+          <option value="24">24-well (4 × 6)</option>
+          <option value="48">48-well (6 × 8)</option>
+          <option value="96">96-well (8 × 12)</option>
+          <option value="384">384-well (16 × 24)</option>
+          <option value="1536">1536-well (32 × 48)</option>
+          <option value="custom">Custom size…</option>
+        </select>
+      </div>
+      <div class="ctl-group" id="customSizeGroup" style="display:none;">
+        <label for="customRowsInput">Rows</label>
+        <input type="number" id="customRowsInput" min="1" max="64" value="8">
+        <label for="customColsInput">Cols</label>
+        <input type="number" id="customColsInput" min="1" max="64" value="12">
+      </div>
+      <div class="ctl-group">
+        <label for="searchInput">Find well</label>
+        <input type="text" id="searchInput" placeholder="e.g. C14 or a custom name">
+      </div>
+      <div class="ctl-group">
+        <label for="thresholdSlider">Growth threshold ΔOD</label>
+        <input type="range" id="thresholdSlider" min="0" max="0.3" step="0.005" value="0.03">
+        <span class="mono-out" id="thresholdOut">0.030</span>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="showFlatToggle" checked>
+        Show flat / empty wells
+      </label>
+      <div class="legend-row">
+        <span><span class="swatch" style="background:var(--teal)"></span>growing</span>
+        <span><span class="swatch" style="background:var(--flat)"></span>flat / no growth</span>
+      </div>
+    </div>
+
+    <div class="format-note" id="formatNote" style="display:none;"></div>
+
+    <div class="plate-scroll">
+      <div id="plateGrid" class="plate-grid"></div>
+    </div>
+
+  </div>
+
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal">
+    <div class="modal-head">
+      <div style="flex:1;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <h2 id="modalTitle">A1</h2>
+          <button class="icon-btn" id="renameBtn" aria-label="Rename well" title="Rename well" style="padding:5px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"/></svg>
+          </button>
+        </div>
+        <div class="sub" id="modalSub">baseline → plateau</div>
+        <div id="renameRow" style="display:none; align-items:center; gap:6px; margin-top:8px;">
+          <input type="text" id="renameInput" placeholder="e.g. Control, 10mM AMR..." style="width:200px;">
+          <button class="btn" id="renameSaveBtn" style="padding:6px 10px;">Save</button>
+          <button class="btn" id="renameClearBtn" style="padding:6px 10px;">Clear</button>
+        </div>
+      </div>
+      <div style="display:flex; gap:4px; align-items:flex-start;">
+        <div class="modal-nav">
+          <button class="icon-btn" id="prevWellBtn" aria-label="Previous well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+          <button class="icon-btn" id="nextWellBtn" aria-label="Next well"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg></button>
+        </div>
+        <button class="icon-btn" id="closeModalBtn" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+      </div>
+    </div>
+
+    <div class="chart-wrap">
+      <canvas id="bigChart" role="img" aria-label="Optical density over time for the selected well"></canvas>
+      <div class="tooltip" id="chartTooltip"></div>
+    </div>
+
+    <div class="marker-legend">
+      <span><span class="dash" style="border-color:var(--coral)"></span>growth onset (10% of range)</span>
+      <span><span class="dash" style="border-color:var(--green)"></span>plateau (90% of range)</span>
+    </div>
+
+    <div class="metric-grid">
+      <div class="metric"><div class="k">Baseline OD</div><div class="v" id="mBaseline">—</div></div>
+      <div class="metric"><div class="k">Max OD</div><div class="v" id="mMax">—</div></div>
+      <div class="metric"><div class="k">Δ OD</div><div class="v" id="mDelta">—</div></div>
+      <div class="metric"><div class="k">Onset → plateau</div><div class="v" id="mLagPlateau">—</div></div>
+    </div>
+
+    <div class="modal-foot">
+      <button class="btn" id="compareAddBtn">Add to comparison</button>
+      <button class="btn" id="downloadBtn">Download chart</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="compareOverlay">
+  <div class="modal" style="max-width:700px;">
+    <div class="modal-head">
+      <div><h2>Compare wells</h2><div class="sub" id="compareSub"></div></div>
+      <button class="icon-btn" id="closeCompareBtn" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    </div>
+    <div class="chart-wrap" style="height:300px;">
+      <canvas id="compareChart" role="img" aria-label="Overlaid optical density curves for selected wells"></canvas>
+    </div>
+    <div id="compareLegend" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; font-size:12.5px;"></div>
+  </div>
+</div>
+
+<div class="compare-tray" id="compareTray">
+  <div class="compare-chips" id="compareChips"></div>
+  <button class="btn" id="viewCompareBtn" style="background:transparent;border-color:rgba(255,255,255,0.35);color:#fff;">Compare</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  var COVE = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#4a3aa7', '#e34948', '#008300'];
+  var COLOR_ACTIVE = '#0e7c7b';
+  var COLOR_FLAT = '#c3c9cb';
+  var COLOR_LAG = '#d6553a';
+  var COLOR_PLATEAU = '#2f8f3f';
+
+  var state = {
+    wells: [], byId: {}, rowsList: [], colsList: [], timeHours: [],
+    dataRowsList: [], dataColsList: [], plateFormat: 'auto',
+    threshold: 0.03, search: '', showFlat: true,
+    compareSet: [], modalId: null, orderedActiveIds: [],
+    fileName: null, sheetName: null, loaded: false, hoverIdx: null,
+    customNames: {}
+  };
+
+  var WELL_RE = /^([A-Za-z]{1,2})(\d{1,3})$/;
+
+  var PLATE_FORMATS = {
+    '6': { rows: 2, cols: 3 },
+    '12': { rows: 3, cols: 4 },
+    '24': { rows: 4, cols: 6 },
+    '48': { rows: 6, cols: 8 },
+    '96': { rows: 8, cols: 12 },
+    '384': { rows: 16, cols: 24 },
+    '1536': { rows: 32, cols: 48 }
+  };
+
+  function genRowLabels(n) {
+    var labels = [];
+    for (var i = 0; i < n; i++) {
+      var s = '', x = i;
+      do { s = String.fromCharCode(65 + (x % 26)) + s; x = Math.floor(x / 26) - 1; } while (x >= 0);
+      labels.push(s);
+    }
+    return labels;
+  }
+  function genColLabels(n) {
+    var labels = [];
+    for (var c = 1; c <= n; c++) labels.push(c);
+    return labels;
+  }
+  function detectFormatKey(rowsN, colsN) {
+    var keys = Object.keys(PLATE_FORMATS);
+    for (var i = 0; i < keys.length; i++) {
+      var f = PLATE_FORMATS[keys[i]];
+      if (f.rows === rowsN && f.cols === colsN) return keys[i];
+    }
+    return 'auto';
+  }
+
+  function $(id) { return document.getElementById(id); }
+
+  function parseHeaderTimes(cells) {
+    if (!cells || !cells.length) return [];
+    var first = null;
+    for (var i = 0; i < cells.length; i++) { if (cells[i] !== null && cells[i] !== undefined) { first = cells[i]; break; } }
+    if (first instanceof Date) {
+      var base = first.getTime();
+      return cells.map(function (c) { return (c instanceof Date) ? (c.getTime() - base) / 3600000 : null; });
+    }
+    if (typeof first === 'number') {
+      var baseN = first;
+      return cells.map(function (c) { return (typeof c === 'number') ? (c - baseN) * 24 : null; });
+    }
+    return cells.map(function (c) {
+      if (c === null || c === undefined) return null;
+      var s = String(c).trim();
+      var m = s.match(/^(?:(\d+)[:d]\s*)?(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+      if (m) {
+        var days = m[1] ? parseFloat(m[1]) : 0;
+        var h = parseFloat(m[2]), min = parseFloat(m[3]), sec = m[4] ? parseFloat(m[4]) : 0;
+        return days * 24 + h + min / 60 + sec / 3600;
+      }
+      var num = parseFloat(s);
+      return isFinite(num) ? num : null;
+    });
+  }
+
+  function cmpRow(a, b) { if (a.length !== b.length) return a.length - b.length; return a.localeCompare(b); }
+
+  function isTimeLike(v) {
+    if (v instanceof Date) return true;
+    if (typeof v === 'number' && isFinite(v)) return true;
+    if (typeof v === 'string' && /^\d{1,2}:\d{2}(:\d{2})?$/.test(v.trim())) return true;
+    return false;
+  }
+
+  function countRight(rows, i, j) {
+    var row = rows[i], count = 0;
+    for (var k = j + 1; k < row.length; k++) { if (isTimeLike(row[k])) count++; }
+    return count;
+  }
+  function countDown(rows, i, j) {
+    var count = 0;
+    for (var r = i + 1; r < rows.length; r++) { var row = rows[r]; if (!row) continue; if (isTimeLike(row[j])) count++; }
+    return count;
+  }
+
+  function findHeaderPos(rows) {
+    var maxScan = Math.min(rows.length, 500);
+    for (var i = 0; i < maxScan; i++) {
+      var row = rows[i];
+      if (!row) continue;
+      for (var j = 0; j < Math.min(row.length, 6); j++) {
+        var cell = row[j];
+        if (typeof cell === 'string' && cell.trim().toLowerCase() === 'time') {
+          var h = countRight(rows, i, j);
+          var v = countDown(rows, i, j);
+          if (h >= 3 || v >= 3) return { row: i, col: j, orientation: h >= v ? 'long' : 'wide' };
+        }
+      }
+    }
+    return { row: 0, col: 0, orientation: 'long' };
+  }
+
+  function buildWellRecord(idLabel, values) {
+    var m = idLabel.match(WELL_RE);
+    if (!m) return null;
+    var rowLetter = m[1].toUpperCase();
+    var colNum = parseInt(m[2], 10);
+    var validVals = values.filter(function (v) { return v !== null; });
+    var status, min = null, max = null, range = 0, baseline = null, finalV = null;
+    if (validVals.length < 2) {
+      status = 'nodata';
+    } else {
+      min = Math.min.apply(null, validVals);
+      max = Math.max.apply(null, validVals);
+      range = max - min;
+      baseline = validVals[0];
+      finalV = validVals[validVals.length - 1];
+      status = 'pending';
+    }
+    return { id: idLabel, row: rowLetter, col: colNum, values: values, min: min, max: max, range: range, baseline: baseline, final: finalV, status: status };
+  }
+
+  function parseLongFormat(rows, headerPos) {
+    var labelCol = headerPos.col;
+    var headerRow = rows[headerPos.row];
+    var timeCells = headerRow.slice(labelCol + 1);
+    var timeHours = parseHeaderTimes(timeCells);
+    var timeCount = timeHours.length;
+    while (timeCount > 0 && (timeHours[timeCount - 1] === null || timeHours[timeCount - 1] === undefined)) timeCount--;
+    timeHours = timeHours.slice(0, timeCount);
+
+    var wells = [];
+    for (var i = headerPos.row + 1; i < rows.length; i++) {
+      var row = rows[i];
+      var label = row ? row[labelCol] : null;
+      if (label === null || label === undefined) {
+        if (wells.length > 0) break;
+        continue;
+      }
+      var labelStr = String(label).trim();
+      var m = labelStr.match(WELL_RE);
+      if (m) {
+        var rawVals = row.slice(labelCol + 1, labelCol + 1 + timeCount);
+        var values = rawVals.map(function (v) { return (typeof v === 'number' && isFinite(v)) ? v : null; });
+        wells.push(buildWellRecord(labelStr, values));
+        continue;
+      }
+      if (/^t°|^temp/i.test(labelStr)) continue;
+      if (wells.length > 0) break;
+    }
+    return { wells: wells, timeHours: timeHours };
+  }
+
+  function parseWideFormat(rows, headerPos) {
+    var timeCol = headerPos.col;
+    var headerRow = rows[headerPos.row];
+    var wellCols = [];
+    for (var k = timeCol + 1; k < headerRow.length; k++) {
+      var cell = headerRow[k];
+      if (typeof cell === 'string' && WELL_RE.test(cell.trim())) wellCols.push({ col: k, id: cell.trim() });
+    }
+
+    var timeRowIdx = [];
+    for (var r = headerPos.row + 1; r < rows.length; r++) {
+      var row = rows[r];
+      var tv = row ? row[timeCol] : null;
+      if (tv === null || tv === undefined) { if (timeRowIdx.length > 0) break; else continue; }
+      timeRowIdx.push(r);
+    }
+
+    var timeCells = timeRowIdx.map(function (ri) { return rows[ri][timeCol]; });
+    var timeHours = parseHeaderTimes(timeCells);
+
+    var wells = wellCols.map(function (wc) {
+      var values = timeRowIdx.map(function (ri) {
+        var v = rows[ri][wc.col];
+        return (typeof v === 'number' && isFinite(v)) ? v : null;
+      });
+      return buildWellRecord(wc.id, values);
+    });
+    return { wells: wells, timeHours: timeHours };
+  }
+
+  function parseWorkbook(workbook) {
+    var sheetName = workbook.SheetNames.find(function (n) { return /plate/i.test(n); }) || workbook.SheetNames[0];
+    var ws = workbook.Sheets[sheetName];
+    var rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null });
+    if (!rows || !rows.length) throw new Error('That sheet came back empty.');
+
+    var headerPos = findHeaderPos(rows);
+    var parsed = headerPos.orientation === 'wide' ? parseWideFormat(rows, headerPos) : parseLongFormat(rows, headerPos);
+    var wells = parsed.wells;
+    var timeHours = parsed.timeHours;
+
+    if (!wells.length) throw new Error('No wells matching a plate-ID pattern like A1 or H12 were found in this sheet.');
+
+    var rowsSet = Array.from(new Set(wells.map(function (w) { return w.row; }))).sort(cmpRow);
+    var maxCol = Math.max.apply(null, wells.map(function (w) { return w.col; }));
+    var colsList = [];
+    for (var c = 1; c <= maxCol; c++) colsList.push(c);
+
+    return { wells: wells, rowsList: rowsSet, colsList: colsList, timeHours: timeHours, sheetName: sheetName, orientation: headerPos.orientation };
+  }
+
+  function suggestThreshold(wells) {
+    var ranges = wells.filter(function (w) { return w.status !== 'nodata'; }).map(function (w) { return w.range; }).sort(function (a, b) { return a - b; });
+    if (!ranges.length) return 0.03;
+    var q25 = ranges[Math.floor(ranges.length * 0.25)];
+    var t = q25 * 2.5;
+    if (!isFinite(t) || t <= 0) t = 0.03;
+    return Math.max(0.01, Math.min(0.2, Math.round(t * 1000) / 1000));
+  }
+
+  function applyThreshold() {
+    state.wells.forEach(function (w) {
+      if (w.status === 'nodata') return;
+      w.status = (w.range >= state.threshold) ? 'active' : 'flat';
+    });
+    state.orderedActiveIds = state.wells.filter(function (w) { return w.status !== 'nodata'; }).map(function (w) { return w.id; });
+  }
+
+  function computeMarkers(well) {
+    if (!well || (well.status !== 'active' && well.status !== 'flat')) return null;
+    var amp = well.range || 0.0001;
+    var lagVal = well.min + 0.1 * amp;
+    var plateauVal = well.min + 0.9 * amp;
+    var lagTime = null, plateauTime = null;
+    for (var i = 0; i < well.values.length; i++) {
+      var v = well.values[i];
+      if (v === null) continue;
+      if (lagTime === null && v >= lagVal) lagTime = state.timeHours[i];
+      if (v >= plateauVal) { plateauTime = state.timeHours[i]; break; }
+    }
+    return { lagTime: lagTime, plateauTime: plateauTime };
+  }
+
+  function fmtH(h) { return (h === null || h === undefined || !isFinite(h)) ? '\u2014' : (Math.round(h * 10) / 10) + 'h'; }
+  function fmtOD(v) { return (v === null || v === undefined || !isFinite(v)) ? '\u2014' : v.toFixed(3); }
+  function displayName(id) { return state.customNames[id] ? state.customNames[id] : id; }
+
+  function niceTicks(min, max, count) {
+    var range = max - min;
+    if (range <= 0) return [min];
+    var step = range / count;
+    var mag = Math.pow(10, Math.floor(Math.log10(step)));
+    var norm = step / mag;
+    var niceNorm = norm < 1.5 ? 1 : norm < 3 ? 2 : norm < 7 ? 5 : 10;
+    var niceStep = niceNorm * mag;
+    var start = Math.ceil(min / niceStep) * niceStep;
+    var ticks = [];
+    for (var v = start; v <= max + niceStep * 0.001; v += niceStep) ticks.push(Math.round(v * 10000) / 10000);
+    return ticks;
+  }
+
+  function drawSparkline(canvas, well) {
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    var needW = Math.max(1, Math.round(w * dpr)), needH = Math.max(1, Math.round(h * dpr));
+    if (canvas.width !== needW) canvas.width = needW;
+    if (canvas.height !== needH) canvas.height = needH;
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    if (well.status === 'nodata') return;
+
+    var pad = 3;
+    var times = state.timeHours;
+    var n = well.values.length;
+    var lo = well.min, hi = well.max;
+    if (hi - lo < 1e-9) hi = lo + 1e-9;
+    var tMax = times[times.length - 1] || 1;
+    var pts = [];
+    for (var i = 0; i < n; i++) {
+      var v = well.values[i];
+      if (v === null) continue;
+      var x = pad + (times[i] / tMax) * (w - pad * 2);
+      var y = h - pad - ((v - lo) / (hi - lo)) * (h - pad * 2);
+      pts.push([x, y]);
+    }
+    if (pts.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var j = 1; j < pts.length; j++) ctx.lineTo(pts[j][0], pts[j][1]);
+    ctx.strokeStyle = well.status === 'active' ? COLOR_ACTIVE : COLOR_FLAT;
+    ctx.lineWidth = well.status === 'active' ? 1.5 : 1.1;
+    ctx.stroke();
+  }
+
+  function chartGeom(canvas) {
+    var dpr = window.devicePixelRatio || 1;
+    var w = canvas.clientWidth, h = canvas.clientHeight;
+    var needW = Math.max(1, Math.round(w * dpr)), needH = Math.max(1, Math.round(h * dpr));
+    if (canvas.width !== needW) canvas.width = needW;
+    if (canvas.height !== needH) canvas.height = needH;
+    var ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var margin = { left: 46, right: 16, top: 14, bottom: 28 };
+    return { ctx: ctx, w: w, h: h, margin: margin, plotW: w - margin.left - margin.right, plotH: h - margin.top - margin.bottom };
+  }
+
+  function drawBigChart(canvas, well, hoverIdx) {
+    var g = chartGeom(canvas);
+    var ctx = g.ctx;
+    ctx.clearRect(0, 0, g.w, g.h);
+    var times = state.timeHours;
+    var tMax = times[times.length - 1] || 1;
+    var validVals = well.values.filter(function (v) { return v !== null; });
+    var lo = Math.min.apply(null, validVals), hi = Math.max.apply(null, validVals);
+    var padY = (hi - lo) * 0.12 || 0.02;
+    var yMin = Math.max(0, lo - padY), yMax = hi + padY;
+
+    function px(t) { return g.margin.left + (t / tMax) * g.plotW; }
+    function py(v) { return g.margin.top + g.plotH - ((v - yMin) / (yMax - yMin)) * g.plotH; }
+
+    var yTicks = niceTicks(yMin, yMax, 4);
+    ctx.font = '11px "IBM Plex Mono", monospace';
+    ctx.textBaseline = 'middle';
+    yTicks.forEach(function (t) {
+      var y = py(t);
+      ctx.strokeStyle = '#e4e9ea'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(g.margin.left, y); ctx.lineTo(g.margin.left + g.plotW, y); ctx.stroke();
+      ctx.fillStyle = '#7c8a90'; ctx.textAlign = 'right';
+      ctx.fillText(t.toFixed(2), g.margin.left - 8, y);
+    });
+
+    var xTickCount = Math.min(8, Math.max(3, Math.round(tMax / 4)));
+    var xTicks = niceTicks(0, tMax, xTickCount);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    xTicks.forEach(function (t) {
+      if (t < -0.001 || t > tMax + 0.001) return;
+      ctx.fillStyle = '#7c8a90';
+      ctx.fillText(Math.round(t) + 'h', px(t), g.margin.top + g.plotH + 8);
+    });
+
+    ctx.strokeStyle = '#c3c9cb';
+    ctx.beginPath(); ctx.moveTo(g.margin.left, g.margin.top + g.plotH); ctx.lineTo(g.margin.left + g.plotW, g.margin.top + g.plotH); ctx.stroke();
+
+    var markers = computeMarkers(well);
+    if (markers) {
+      if (markers.lagTime !== null) {
+        var lx = px(markers.lagTime);
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = COLOR_LAG;
+        ctx.beginPath(); ctx.moveTo(lx, g.margin.top); ctx.lineTo(lx, g.margin.top + g.plotH); ctx.stroke(); ctx.restore();
+      }
+      if (markers.plateauTime !== null) {
+        var px2 = px(markers.plateauTime);
+        ctx.save(); ctx.setLineDash([4, 3]); ctx.strokeStyle = COLOR_PLATEAU;
+        ctx.beginPath(); ctx.moveTo(px2, g.margin.top); ctx.lineTo(px2, g.margin.top + g.plotH); ctx.stroke(); ctx.restore();
+      }
+    }
+
+    var pts = [];
+    for (var i = 0; i < well.values.length; i++) {
+      var v = well.values[i];
+      if (v === null) continue;
+      pts.push([px(times[i]), py(v), i]);
+    }
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var j = 1; j < pts.length; j++) ctx.lineTo(pts[j][0], pts[j][1]);
+    ctx.strokeStyle = well.status === 'active' ? COLOR_ACTIVE : COLOR_FLAT;
+    ctx.lineWidth = 2; ctx.stroke();
+
+    var result = null;
+    if (hoverIdx !== null && hoverIdx !== undefined && well.values[hoverIdx] !== null) {
+      var hx = px(times[hoverIdx]), hy = py(well.values[hoverIdx]);
+      ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = '#9aa5a9';
+      ctx.beginPath(); ctx.moveTo(hx, g.margin.top); ctx.lineTo(hx, g.margin.top + g.plotH); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2);
+      ctx.fillStyle = COLOR_ACTIVE; ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+      result = { x: hx, y: hy, t: times[hoverIdx], v: well.values[hoverIdx] };
+    }
+    return result;
+  }
+
+  function drawCompareChart(canvas, wells) {
+    var g = chartGeom(canvas);
+    var ctx = g.ctx;
+    ctx.clearRect(0, 0, g.w, g.h);
+    var times = state.timeHours;
+    var tMax = times[times.length - 1] || 1;
+    var allVals = [];
+    wells.forEach(function (w) { w.values.forEach(function (v) { if (v !== null) allVals.push(v); }); });
+    if (!allVals.length) return;
+    var lo = Math.min.apply(null, allVals), hi = Math.max.apply(null, allVals);
+    var padY = (hi - lo) * 0.1 || 0.02;
+    var yMin = Math.max(0, lo - padY), yMax = hi + padY;
+    function px(t) { return g.margin.left + (t / tMax) * g.plotW; }
+    function py(v) { return g.margin.top + g.plotH - ((v - yMin) / (yMax - yMin)) * g.plotH; }
+
+    var yTicks = niceTicks(yMin, yMax, 4);
+    ctx.font = '11px "IBM Plex Mono", monospace'; ctx.textBaseline = 'middle';
+    yTicks.forEach(function (t) {
+      var y = py(t);
+      ctx.strokeStyle = '#e4e9ea'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(g.margin.left, y); ctx.lineTo(g.margin.left + g.plotW, y); ctx.stroke();
+      ctx.fillStyle = '#7c8a90'; ctx.textAlign = 'right';
+      ctx.fillText(t.toFixed(2), g.margin.left - 8, y);
+    });
+    var xTickCount = Math.min(8, Math.max(3, Math.round(tMax / 4)));
+    var xTicks = niceTicks(0, tMax, xTickCount);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    xTicks.forEach(function (t) {
+      if (t < -0.001 || t > tMax + 0.001) return;
+      ctx.fillStyle = '#7c8a90';
+      ctx.fillText(Math.round(t) + 'h', px(t), g.margin.top + g.plotH + 8);
+    });
+    ctx.strokeStyle = '#c3c9cb';
+    ctx.beginPath(); ctx.moveTo(g.margin.left, g.margin.top + g.plotH); ctx.lineTo(g.margin.left + g.plotW, g.margin.top + g.plotH); ctx.stroke();
+
+    wells.forEach(function (w, idx) {
+      var color = COVE[idx % COVE.length];
+      var pts = [];
+      for (var i = 0; i < w.values.length; i++) {
+        var v = w.values[i];
+        if (v === null) continue;
+        pts.push([px(times[i]), py(v)]);
+      }
+      if (pts.length < 2) return;
+      ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+      for (var j = 1; j < pts.length; j++) ctx.lineTo(pts[j][0], pts[j][1]);
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.stroke();
+    });
+  }
+
+  function readFile(file) {
+    hideError();
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      try {
+        var data = new Uint8Array(e.target.result);
+        var workbook = XLSX.read(data, { type: 'array', cellDates: true });
+        var result = parseWorkbook(workbook);
+        state.wells = result.wells;
+        state.byId = {};
+        result.wells.forEach(function (w) { state.byId[w.id] = w; });
+        state.dataRowsList = result.rowsList;
+        state.dataColsList = result.colsList;
+        state.timeHours = result.timeHours;
+        state.sheetName = result.sheetName;
+        state.fileName = file.name;
+        state.threshold = suggestThreshold(result.wells);
+        state.compareSet = [];
+        state.customNames = {};
+        applyThreshold();
+        state.loaded = true;
+        onDataLoaded();
+      } catch (err) {
+        showError('Could not read that file: ' + err.message);
+      }
+    };
+    reader.onerror = function () { showError('Could not read that file. Please try again.'); };
+    reader.readAsArrayBuffer(file);
+  }
+
+  function showError(msg) { $('errorBanner').style.display = 'flex'; $('errorText').textContent = msg; }
+  function hideError() { $('errorBanner').style.display = 'none'; }
+
+  function applyPlateFormat() {
+    var key = $('plateFormatSelect').value;
+    state.plateFormat = key;
+    $('customSizeGroup').style.display = key === 'custom' ? 'flex' : 'none';
+    if (key === 'auto') {
+      state.rowsList = state.dataRowsList.slice();
+      state.colsList = state.dataColsList.slice();
+    } else if (key === 'custom') {
+      var r = parseInt($('customRowsInput').value, 10) || state.dataRowsList.length || 8;
+      var c = parseInt($('customColsInput').value, 10) || state.dataColsList.length || 12;
+      state.rowsList = genRowLabels(r);
+      state.colsList = genColLabels(c);
+    } else {
+      var fmt = PLATE_FORMATS[key];
+      state.rowsList = genRowLabels(fmt.rows);
+      state.colsList = genColLabels(fmt.cols);
+    }
+    updateFormatNote();
+  }
+
+  function updateFormatNote() {
+    var rowSet = {}, colSet = {};
+    state.rowsList.forEach(function (r) { rowSet[r] = true; });
+    state.colsList.forEach(function (c) { colSet[c] = true; });
+    var outside = state.wells.filter(function (w) { return !rowSet[w.row] || !colSet[w.col]; }).length;
+    var note = $('formatNote');
+    if (outside > 0) {
+      note.style.display = 'block';
+      note.className = 'format-note warn';
+      note.textContent = outside + ' well' + (outside > 1 ? 's' : '') + ' from the sheet fall outside this layout and are hidden. Switch to a larger format or Auto-detect to see them.';
+    } else {
+      note.style.display = 'none';
+    }
+  }
+
+  function onDataLoaded() {
+    $('dropzone').style.display = 'none';
+    $('app').style.display = 'block';
+    $('fileBar').style.display = 'flex';
+    $('fileNameLabel').textContent = state.fileName;
+    $('sheetLabel').textContent = state.sheetName;
+
+    var thresholdMax = Math.max(0.1, Math.ceil(Math.max.apply(null, state.wells.map(function (w) { return w.range || 0; })) * 0.6 * 1000) / 1000);
+    var slider = $('thresholdSlider');
+    slider.max = thresholdMax;
+    slider.value = state.threshold;
+    $('thresholdOut').textContent = state.threshold.toFixed(3);
+
+    var detectedKey = detectFormatKey(state.dataRowsList.length, state.dataColsList.length);
+    $('plateFormatSelect').value = detectedKey;
+    $('customRowsInput').value = state.dataRowsList.length;
+    $('customColsInput').value = state.dataColsList.length;
+    applyPlateFormat();
+
+    buildGrid();
+    updateStats();
+  }
+
+  function updateStats() {
+    var total = state.wells.length;
+    var active = state.wells.filter(function (w) { return w.status === 'active'; }).length;
+    var flat = state.wells.filter(function (w) { return w.status === 'flat' || w.status === 'nodata'; }).length;
+    $('statTotal').textContent = total;
+    $('statActive').textContent = active;
+    $('statFlat').textContent = flat;
+    $('statFormat').textContent = state.rowsList.length + ' × ' + state.colsList.length;
+  }
+
+  function buildGrid() {
+    var grid = $('plateGrid');
+    grid.innerHTML = '';
+    var cols = state.colsList, rows = state.rowsList;
+    grid.style.gridTemplateColumns = '26px repeat(' + cols.length + ', 38px)';
+    grid.style.gridTemplateRows = '20px repeat(' + rows.length + ', 32px)';
+
+    var corner = document.createElement('div');
+    grid.appendChild(corner);
+    cols.forEach(function (c) {
+      var cl = document.createElement('div');
+      cl.className = 'col-label';
+      cl.textContent = c;
+      grid.appendChild(cl);
+    });
+
+    rows.forEach(function (r) {
+      var rl = document.createElement('div');
+      rl.className = 'row-label';
+      rl.textContent = r;
+      grid.appendChild(rl);
+
+      cols.forEach(function (c) {
+        var id = r + c;
+        var well = state.byId[id];
+        var cell = document.createElement('div');
+        cell.dataset.id = id;
+
+        if (!well) {
+          cell.className = 'well-cell nodata';
+          grid.appendChild(cell);
+          return;
+        }
+
+        cell.className = 'well-cell ' + well.status;
+        if (state.compareSet.indexOf(id) !== -1) cell.className += ' compared';
+        cell.title = state.customNames[id] ? (id + ' — ' + state.customNames[id]) : id;
+
+        var tag = document.createElement('span');
+        tag.className = 'well-id-tag';
+        tag.textContent = id;
+        cell.appendChild(tag);
+
+        if (state.customNames[id]) {
+          var dot = document.createElement('span');
+          dot.className = 'rename-dot';
+          dot.style.cssText = 'position:absolute;bottom:1px;right:1px;width:5px;height:5px;border-radius:50%;background:var(--amber);';
+          cell.appendChild(dot);
+        }
+
+        if (well.status !== 'nodata') {
+          var canvas = document.createElement('canvas');
+          cell.appendChild(canvas);
+
+          var star = document.createElement('button');
+          star.className = 'compare-star';
+          star.setAttribute('aria-label', 'Add ' + id + ' to comparison');
+          star.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9-6.3 3.9 1.7-7L1.9 9.2l7.1-.6z"/></svg>';
+          star.addEventListener('click', function (ev) { ev.stopPropagation(); toggleCompare(id); });
+          cell.appendChild(star);
+
+          cell.addEventListener('click', function () { openModal(id); });
+          requestAnimationFrame(function () { drawSparkline(canvas, well); });
+        }
+
+        grid.appendChild(cell);
+      });
+    });
+
+    applySearchDim();
+  }
+
+  function refreshGridStyling() {
+    var cells = document.querySelectorAll('.well-cell');
+    cells.forEach(function (cell) {
+      var id = cell.dataset.id;
+      var well = state.byId[id];
+      if (!well) return;
+      cell.className = 'well-cell ' + well.status;
+      if (state.compareSet.indexOf(id) !== -1) cell.className += ' compared';
+      if (!state.showFlat && well.status === 'flat') cell.style.visibility = 'hidden';
+      else cell.style.visibility = 'visible';
+      cell.title = state.customNames[id] ? (id + ' — ' + state.customNames[id]) : id;
+      var existingDot = cell.querySelector('.rename-dot');
+      if (state.customNames[id]) {
+        if (!existingDot) {
+          var dot = document.createElement('span');
+          dot.className = 'rename-dot';
+          dot.style.cssText = 'position:absolute;bottom:1px;right:1px;width:5px;height:5px;border-radius:50%;background:var(--amber);';
+          cell.appendChild(dot);
+        }
+      } else if (existingDot) {
+        existingDot.remove();
+      }
+      var canvas = cell.querySelector('canvas');
+      if (canvas) drawSparkline(canvas, well);
+    });
+    applySearchDim();
+    updateStats();
+  }
+
+  function applySearchDim() {
+    var q = state.search.trim().toUpperCase();
+    var cells = document.querySelectorAll('.well-cell');
+    cells.forEach(function (cell) {
+      var id = cell.dataset.id || '';
+      if (!q) { cell.style.opacity = ''; return; }
+      var customName = (state.customNames[id] || '').toUpperCase();
+      var match = id.indexOf(q) === 0 || (customName && customName.indexOf(q) !== -1);
+      cell.style.opacity = match ? '1' : '0.18';
+    });
+  }
+
+  function toggleCompare(id) {
+    var idx = state.compareSet.indexOf(id);
+    if (idx === -1) {
+      if (state.compareSet.length >= 8) return;
+      state.compareSet.push(id);
+    } else {
+      state.compareSet.splice(idx, 1);
+    }
+    refreshCompareTray();
+    var cell = document.querySelector('.well-cell[data-id="' + id + '"]');
+    if (cell) cell.classList.toggle('compared', state.compareSet.indexOf(id) !== -1);
+  }
+
+  function refreshCompareTray() {
+    var tray = $('compareTray');
+    var chips = $('compareChips');
+    if (!state.compareSet.length) { tray.classList.remove('show'); return; }
+    tray.classList.add('show');
+    chips.innerHTML = '';
+    state.compareSet.forEach(function (id) {
+      var chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.innerHTML = '<span>' + displayName(id) + '</span>';
+      var rm = document.createElement('button');
+      rm.setAttribute('aria-label', 'Remove ' + id);
+      rm.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>';
+      rm.addEventListener('click', function () { toggleCompare(id); });
+      chip.appendChild(rm);
+      chips.appendChild(chip);
+    });
+  }
+
+  function openModal(id) {
+    state.modalId = id;
+    state.hoverIdx = null;
+    $('modalOverlay').classList.add('open');
+    renderModal();
+  }
+  function closeModal() { $('modalOverlay').classList.remove('open'); state.modalId = null; }
+
+  function renderModal() {
+    var well = state.byId[state.modalId];
+    if (!well) return;
+    $('modalTitle').textContent = displayName(well.id);
+    var subParts = [];
+    if (state.customNames[well.id]) subParts.push(well.id);
+    subParts.push(well.status === 'active' ? 'active growth curve' : (well.status === 'flat' ? 'flat / below threshold' : 'no data'));
+    $('modalSub').textContent = subParts.join(' · ');
+    $('renameRow').style.display = 'none';
+    $('renameInput').value = state.customNames[well.id] || '';
+    var canvas = $('bigChart');
+    drawBigChart(canvas, well, state.hoverIdx);
+    $('mBaseline').textContent = fmtOD(well.baseline);
+    $('mMax').textContent = fmtOD(well.max);
+    $('mDelta').textContent = fmtOD(well.range);
+    var markers = computeMarkers(well);
+    $('mLagPlateau').textContent = markers ? (fmtH(markers.lagTime) + ' \u2192 ' + fmtH(markers.plateauTime)) : '\u2014';
+    $('compareAddBtn').textContent = state.compareSet.indexOf(well.id) !== -1 ? 'Remove from comparison' : 'Add to comparison';
+  }
+
+  function saveRename(id, name) {
+    var trimmed = (name || '').trim();
+    if (trimmed) state.customNames[id] = trimmed; else delete state.customNames[id];
+    refreshGridStyling();
+    refreshCompareTray();
+  }
+
+  function stepModal(dir) {
+    var ids = state.wells.filter(function (w) { return w.status !== 'nodata'; }).map(function (w) { return w.id; });
+    var i = ids.indexOf(state.modalId);
+    if (i === -1) return;
+    var next = (i + dir + ids.length) % ids.length;
+    state.modalId = ids[next];
+    state.hoverIdx = null;
+    renderModal();
+  }
+
+  function bindEvents() {
+    var browseBtn = $('browseBtn'), fileInput = $('fileInput'), dropzone = $('dropzone');
+    browseBtn.addEventListener('click', function () { fileInput.click(); });
+    fileInput.addEventListener('change', function (e) { if (e.target.files[0]) readFile(e.target.files[0]); });
+    ['dragenter', 'dragover'].forEach(function (evt) {
+      dropzone.addEventListener(evt, function (e) { e.preventDefault(); dropzone.classList.add('drag'); });
+    });
+    ['dragleave', 'drop'].forEach(function (evt) {
+      dropzone.addEventListener(evt, function (e) { e.preventDefault(); dropzone.classList.remove('drag'); });
+    });
+    dropzone.addEventListener('drop', function (e) {
+      var f = e.dataTransfer.files[0];
+      if (f) readFile(f);
+    });
+
+    $('replaceBtn').addEventListener('click', function () { fileInput.click(); });
+
+    $('plateFormatSelect').addEventListener('change', function () {
+      applyPlateFormat();
+      buildGrid();
+      updateStats();
+    });
+    $('customRowsInput').addEventListener('input', function () {
+      if (state.plateFormat === 'custom') { applyPlateFormat(); buildGrid(); updateStats(); }
+    });
+    $('customColsInput').addEventListener('input', function () {
+      if (state.plateFormat === 'custom') { applyPlateFormat(); buildGrid(); updateStats(); }
+    });
+
+    $('searchInput').addEventListener('input', function (e) { state.search = e.target.value; applySearchDim(); });
+
+    var slider = $('thresholdSlider');
+    slider.addEventListener('input', function (e) {
+      state.threshold = parseFloat(e.target.value);
+      $('thresholdOut').textContent = state.threshold.toFixed(3);
+      applyThreshold();
+      refreshGridStyling();
+    });
+
+    $('showFlatToggle').addEventListener('change', function (e) {
+      state.showFlat = e.target.checked;
+      refreshGridStyling();
+    });
+
+    $('renameBtn').addEventListener('click', function () {
+      var row = $('renameRow');
+      var showing = row.style.display !== 'none';
+      row.style.display = showing ? 'none' : 'flex';
+      if (!showing) $('renameInput').focus();
+    });
+    $('renameSaveBtn').addEventListener('click', function () {
+      saveRename(state.modalId, $('renameInput').value);
+      renderModal();
+      $('renameRow').style.display = 'none';
+    });
+    $('renameClearBtn').addEventListener('click', function () {
+      $('renameInput').value = '';
+      saveRename(state.modalId, '');
+      renderModal();
+      $('renameRow').style.display = 'none';
+    });
+    $('renameInput').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { saveRename(state.modalId, $('renameInput').value); renderModal(); $('renameRow').style.display = 'none'; }
+      if (e.key === 'Escape') { $('renameRow').style.display = 'none'; }
+      e.stopPropagation();
+    });
+
+    $('closeModalBtn').addEventListener('click', closeModal);
+    $('modalOverlay').addEventListener('click', function (e) { if (e.target === $('modalOverlay')) closeModal(); });
+    $('prevWellBtn').addEventListener('click', function () { stepModal(-1); });
+    $('nextWellBtn').addEventListener('click', function () { stepModal(1); });
+    document.addEventListener('keydown', function (e) {
+      if (!$('modalOverlay').classList.contains('open')) return;
+      if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+      if (e.key === 'Escape') closeModal();
+      if (e.key === 'ArrowLeft') stepModal(-1);
+      if (e.key === 'ArrowRight') stepModal(1);
+    });
+
+    $('compareAddBtn').addEventListener('click', function () { toggleCompare(state.modalId); renderModal(); });
+
+    $('downloadBtn').addEventListener('click', function () {
+      var well = state.byId[state.modalId];
+      var canvas = $('bigChart');
+      var link = document.createElement('a');
+      link.download = 'PlateScope_' + well.id + '.png';
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    });
+
+    var bigChart = $('bigChart'), tooltip = $('chartTooltip');
+    bigChart.addEventListener('mousemove', function (e) {
+      var well = state.byId[state.modalId];
+      if (!well) return;
+      var rect = bigChart.getBoundingClientRect();
+      var mx = e.clientX - rect.left;
+      var times = state.timeHours, tMax = times[times.length - 1] || 1;
+      var margin = { left: 46, right: 16 };
+      var plotW = rect.width - margin.left - margin.right;
+      var t = ((mx - margin.left) / plotW) * tMax;
+      var closest = 0, best = Infinity;
+      for (var i = 0; i < times.length; i++) {
+        if (well.values[i] === null) continue;
+        var d = Math.abs(times[i] - t);
+        if (d < best) { best = d; closest = i; }
+      }
+      state.hoverIdx = closest;
+      var pt = drawBigChart(bigChart, well, closest);
+      if (pt) {
+        tooltip.style.opacity = '1';
+        tooltip.style.left = pt.x + 'px';
+        tooltip.style.top = pt.y + 'px';
+        tooltip.textContent = fmtH(pt.t) + '  ·  OD ' + fmtOD(pt.v);
+      }
+    });
+    bigChart.addEventListener('mouseleave', function () {
+      state.hoverIdx = null;
+      tooltip.style.opacity = '0';
+      var well = state.byId[state.modalId];
+      if (well) drawBigChart(bigChart, well, null);
+    });
+
+    $('viewCompareBtn').addEventListener('click', openCompareModal);
+    $('closeCompareBtn').addEventListener('click', function () { $('compareOverlay').classList.remove('open'); });
+    $('compareOverlay').addEventListener('click', function (e) { if (e.target === $('compareOverlay')) $('compareOverlay').classList.remove('open'); });
+
+    window.addEventListener('resize', function () {
+      if (state.loaded) refreshGridStyling();
+      if ($('modalOverlay').classList.contains('open')) renderModal();
+    });
+  }
+
+  function openCompareModal() {
+    var wells = state.compareSet.map(function (id) { return state.byId[id]; }).filter(Boolean);
+    if (!wells.length) return;
+    $('compareOverlay').classList.add('open');
+    $('compareSub').textContent = wells.length + ' well' + (wells.length > 1 ? 's' : '') + ' overlaid';
+    var canvas = $('compareChart');
+    requestAnimationFrame(function () {
+      drawCompareChart(canvas, wells);
+      var legend = $('compareLegend');
+      legend.innerHTML = '';
+      wells.forEach(function (w, idx) {
+        var item = document.createElement('span');
+        item.style.display = 'inline-flex';
+        item.style.alignItems = 'center';
+        item.style.gap = '6px';
+        item.innerHTML = '<span style="width:12px;height:3px;background:' + COVE[idx % COVE.length] + ';display:inline-block;border-radius:2px;"></span>' + displayName(w.id) + ' <span style="color:var(--ink-soft)">(\u0394' + fmtOD(w.range) + ')</span>';
+        legend.appendChild(item);
+      });
+    });
+  }
+
+  bindEvents();
+})();
+</script>
+</body>
+</html>
